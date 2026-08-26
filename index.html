@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>تتبع التغذية واللياقة</title>
+<meta name="theme-color" content="#0A0A0C" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root{ --bg:#0A0A0C; --card:#18181B; --cardAlt:#1F1F23; --border:#2A2A2E; --text:#F5F5F7; --sub:#8E8E93;
+         --pink:#FF4D6D; --pinkSoft:rgba(255,77,109,0.12); --blue:#3E9AFF; --green:#3ED598; --yellow:#FFB74D; }
+  * { box-sizing:border-box; }
+  html,body,#root{ margin:0; padding:0; background:var(--bg); min-height:100vh; }
+  body{ font-family:'Tajawal', system-ui, sans-serif; color:var(--text); }
+  input::placeholder{ color:var(--sub); }
+  ::-webkit-scrollbar{ display:none; }
+  button{ font-family:inherit; cursor:pointer; border:none; }
+  input{ font-family:inherit; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ---------- أيقونات SVG بسيطة (بدون مكتبات خارجية) ---------- */
+const Icon = ({ path, size = 20, color = "currentColor", fill = "none", strokeWidth = 2 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">{path}</svg>
+);
+const IPie = (p)=><Icon {...p} path={<><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></>} />;
+const IActivity = (p)=><Icon {...p} path={<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>} />;
+const IDumbbell = (p)=><Icon {...p} path={<><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></>} />;
+const IUser = (p)=><Icon {...p} path={<><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></>} />;
+const ICamera = (p)=><Icon {...p} path={<><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></>} />;
+const ISearch = (p)=><Icon {...p} path={<><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></>} />;
+const IPlus = (p)=><Icon {...p} path={<><path d="M12 5v14"/><path d="M5 12h14"/></>} />;
+const IChevronLeft = (p)=><Icon {...p} path={<path d="m15 18-6-6 6-6"/>} />;
+const IChevronRight = (p)=><Icon {...p} path={<path d="m9 18 6-6-6-6"/>} />;
+const IX = (p)=><Icon {...p} path={<><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>} />;
+const ICheck = (p)=><Icon {...p} path={<path d="M20 6 9 17l-5-5"/>} />;
+const ITarget = (p)=><Icon {...p} path={<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></>} />;
+const IBell = (p)=><Icon {...p} path={<><path d="M6 8a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></>} />;
+const ISettings = (p)=><Icon {...p} path={<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1z"/></>} />;
+const IHelp = (p)=><Icon {...p} path={<><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4"/><path d="M12 17h.01"/></>} />;
+const ITrend = (p)=><Icon {...p} path={<><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></>} />;
+const ILoader = (p)=><Icon {...p} path={<path d="M21 12a9 9 0 1 1-6.219-8.56"/>} />;
+const ISparkles = (p)=><Icon {...p} path={<><path d="M12 3v4M3 12h4M12 21v-4M21 12h-4"/><path d="m8 8 8 8M16 8l-8 8"/></>} />;
+const IKey = (p)=><Icon {...p} path={<><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 8.5-8.5M15.5 6.5l2.5 2.5M18.5 3.5l2.5 2.5"/></>} />;
+const IWifi = (p)=><Icon {...p} path={<><path d="M5 13a10 10 0 0 1 14 0"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M12 20h.01"/></>} />;
+const IUtensils = (p)=><Icon {...p} path={<><path d="M3 2v7c0 1 1 2 2 2s2-1 2-2V2M5 11v11M15 2v20"/><path d="M15 2c2 0 4 2 4 6 0 3-1 4-2 4.5V22"/></>} />;
+
+/* ---------- ثوابت ---------- */
+const MUSCLES = ["صدر","ظهر","بيسبس","ترايسبس","أكتاف","أرجل","بطن","رقبة","سواعد"];
+const uid = () => Math.random().toString(36).slice(2,10);
+const DAY_NAMES=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+const MONTH_NAMES=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const dateKey=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const todayKey=()=>dateKey(new Date());
+const shiftDateKey=(key,delta)=>{ const [y,m,d]=key.split("-").map(Number); const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+delta); return dateKey(dt); };
+const formatDateLabel=(key)=>{ const [y,m,d]=key.split("-").map(Number); const dt=new Date(y,m-1,d); return `${DAY_NAMES[dt.getDay()]}, ${dt.getDate()} ${MONTH_NAMES[dt.getMonth()]}`; };
+
+const DEFAULT_PROFILE = { name:"مستخدم جديد", email:"", picture:"", weight:75, height:175, age:25, gender:"رجل", activity:"متوسط", goal:"محافظة" };
+const ACTIVITY_FACTORS = { "قليل":1.2, "خفيف":1.375, "متوسط":1.55, "عال":1.725 };
+const GOAL_FACTORS = { "إنقاص":-0.15, "محافظة":0, "زيادة":0.15 };
+function computeTargets(p){
+  const bmr = p.gender==="رجل" ? 10*p.weight+6.25*p.height-5*p.age+5 : 10*p.weight+6.25*p.height-5*p.age-161;
+  const tdee = bmr*(ACTIVITY_FACTORS[p.activity]||1.375);
+  const calories = Math.round(tdee*(1+(GOAL_FACTORS[p.goal]||0)));
+  const protein = Math.round(calories*0.25/4), carbs = Math.round(calories*0.5/4), fat = Math.round(calories*0.25/9);
+  const bmi = +(p.weight/Math.pow(p.height/100,2)).toFixed(1);
+  return { calories, protein, carbs, fat, bmi };
+}
+
+/* ---------- تخزين محلي (localStorage) ---------- */
+const STORE_KEY = "tagziyati-state-v1";
+function loadState(){ try { const raw = localStorage.getItem(STORE_KEY); return raw?JSON.parse(raw):null; } catch { return null; } }
+function saveState(s){ try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch {} }
+
+/* ---------- Gemini: تحليل صورة الوجبة ---------- */
+const ANALYSIS_PROMPT = "أنت خبير تغذية. انظر لصورة هذه الوجبة وقدّر محتواها الغذائي بأفضل تخمين ممكن. أجب فقط بكائن JSON صِرف بدون أي نص أو علامات ```، بالشكل: {\"name\":\"اسم الوجبة بالعربي\",\"calories\":رقم,\"protein\":رقم,\"carbs\":رقم,\"fat\":رقم,\"confidence\":\"high|medium|low\"}";
+async function analyzeMealPhotoGemini(base64, mediaType, apiKey){
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,{
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ contents:[{ parts:[{text:ANALYSIS_PROMPT},{inline_data:{mime_type:mediaType, data:base64}}] }] })
+  });
+  if(!res.ok) throw new Error("gemini-error");
+  const data = await res.json();
+  const text = (data?.candidates?.[0]?.content?.parts||[]).map(p=>p.text).filter(Boolean).join("");
+  if(!text) throw new Error("gemini-empty");
+  return JSON.parse(text.replace(/```json|```/g,"").trim());
+}
+function fileToBase64(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(",")[1]); r.onerror=()=>rej(new Error("read-failed")); r.readAsDataURL(file); }); }
+
+/* ---------- USDA: بحث الأطعمة ---------- */
+async function searchUSDA(query, apiKey){
+  const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(apiKey)}&query=${encodeURIComponent(query)}&pageSize=8`;
+  const res = await fetch(url); if(!res.ok) throw new Error("usda-error");
+  const data = await res.json();
+  const get=(arr,name)=>{ const n=(arr||[]).find(x=>x.nutrientName===name); return n?Math.round(n.value):0; };
+  return (data.foods||[]).map(f=>({ id:"usda-"+f.fdcId, name:f.description, calories:get(f.foodNutrients,"Energy"), protein:get(f.foodNutrients,"Protein"), carbs:get(f.foodNutrients,"Carbohydrate, by difference"), fat:get(f.foodNutrients,"Total lipid (fat)") }));
+}
+
+/* ---------- Google Identity Services ---------- */
+function loadGoogleScript(){
+  return new Promise((resolve,reject)=>{
+    if(window.google?.accounts?.id) return resolve();
+    const existing = document.getElementById("gsi-script");
+    if(existing){ existing.addEventListener("load",()=>resolve()); return; }
+    const s = document.createElement("script"); s.id="gsi-script"; s.src="https://accounts.google.com/gsi/client"; s.async=true;
+    s.onload=()=>resolve(); s.onerror=()=>reject(new Error("gsi-fail")); document.head.appendChild(s);
+  });
+}
+function decodeGoogleCredential(jwt){
+  const payload = jwt.split(".")[1];
+  const json = decodeURIComponent(atob(payload.replace(/-/g,"+").replace(/_/g,"/")).split("").map(c=>"%"+c.charCodeAt(0).toString(16).padStart(2,"0")).join(""));
+  return JSON.parse(json);
+}
+
+/* ---------- عناصر عامة ---------- */
+function Card({children,className="",style={}}){ return <div className={`card ${className}`} style={{background:"var(--card)",border:"1px solid var(--border)",borderRadius:16,...style}}>{children}</div>; }
+function Field({label,children}){ return <div><div style={{fontSize:12,marginBottom:6,textAlign:"right",color:"var(--sub)"}}>{label}</div>{children}</div>; }
+function Chip({active,onClick,children}){ return <button onClick={onClick} style={{padding:"8px 16px",borderRadius:12,fontSize:14,whiteSpace:"nowrap",background:active?"var(--pink)":"var(--cardAlt)",color:active?"#fff":"var(--sub)",border:`1px solid ${active?"var(--pink)":"var(--border)"}`}}>{children}</button>; }
+function StatTile({label,value,unit,color}){ return <Card style={{padding:16,flex:1}}><div style={{fontSize:12,marginBottom:8,color}}>{label}</div><div style={{display:"flex",alignItems:"baseline",gap:4}}><span style={{fontSize:24,fontWeight:700,color:"var(--text)"}}>{value}</span>{unit&&<span style={{fontSize:12,color:"var(--sub)"}}>{unit}</span>}</div></Card>; }
+
+/* ---------- رسم بياني بسيط SVG للوزن (بدون مكتبات) ---------- */
+function Sparkline({data}){
+  if(!data.length) return null;
+  const w=300,h=120,pad=10;
+  const vals = data.map(d=>d.weight);
+  const min=Math.min(...vals)-1, max=Math.max(...vals)+1;
+  const pts = data.map((d,i)=>{
+    const x = pad + (i/(data.length-1||1))*(w-pad*2);
+    const y = h-pad - ((d.weight-min)/(max-min||1))*(h-pad*2);
+    return `${x},${y}`;
+  }).join(" ");
+  const lastX = pad + (w-pad*2);
+  const lastY = h-pad - ((vals[vals.length-1]-min)/(max-min||1))*(h-pad*2);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h}>
+      <polyline points={pts} fill="none" stroke="var(--pink)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lastX} cy={lastY} r="5" fill="var(--pink)" />
+    </svg>
+  );
+}
+
+/* ---------- تبويب: التغذية ---------- */
+function NutritionTab({profile,targets,log,setLog,apiKeys,currentDate,onPrevDay,onNextDay,isToday}){
+  const fileRef=useRef(null);
+  const [analyzing,setAnalyzing]=useState(false);
+  const [pendingMeal,setPendingMeal]=useState(null);
+  const [error,setError]=useState("");
+  const [query,setQuery]=useState("");
+  const [usdaResults,setUsdaResults]=useState(null);
+  const [usdaLoading,setUsdaLoading]=useState(false);
+  const [manualOpen,setManualOpen]=useState(false);
+  const [manual,setManual]=useState({name:"",calories:"",protein:"",carbs:"",fat:""});
+
+  useEffect(()=>{
+    if(!apiKeys?.usda || query.trim().length<2){ setUsdaResults(null); return; }
+    setUsdaLoading(true);
+    const h=setTimeout(async()=>{
+      try{ setUsdaResults(await searchUSDA(query.trim(),apiKeys.usda)); } catch{ setUsdaResults([]); } finally{ setUsdaLoading(false); }
+    },500);
+    return ()=>clearTimeout(h);
+  },[query,apiKeys?.usda]);
+
+  const consumedCalories = log.meals.reduce((s,m)=>s+m.calories,0);
+  const consumedProtein = log.meals.reduce((s,m)=>s+m.protein,0);
+  const consumedCarbs = log.meals.reduce((s,m)=>s+m.carbs,0);
+  const consumedFat = log.meals.reduce((s,m)=>s+m.fat,0);
+  const remaining = Math.max(targets.calories-consumedCalories,0);
+  const pct = Math.min(Math.round((consumedCalories/targets.calories)*100),100);
+  const waterGoalMl=2700, segments=8;
+  const filledSegments = Math.round((log.waterMl/waterGoalMl)*segments);
+  const addWater=()=> setLog(l=>({...l, waterMl: l.waterMl+250}));
+
+  const handlePhoto = async (e)=>{
+    const file=e.target.files?.[0]; e.target.value="";
+    if(!file) return;
+    if(!apiKeys?.gemini){ setError("أضف مفتاح Gemini من الإعدادات لتفعيل تحليل الصور"); return; }
+    setError(""); setAnalyzing(true);
+    try{
+      const base64=await fileToBase64(file);
+      const result=await analyzeMealPhotoGemini(base64,file.type||"image/jpeg",apiKeys.gemini);
+      setPendingMeal({ id:uid(), name:result.name||"وجبة", calories:Math.round(result.calories)||0, protein:Math.round(result.protein)||0, carbs:Math.round(result.carbs)||0, fat:Math.round(result.fat)||0, time:"الآن" });
+    }catch{ setError("تعذّر تحليل الصورة، تحقق من مفتاح Gemini"); } finally{ setAnalyzing(false); }
+  };
+  const confirmPending=()=>{ if(!pendingMeal) return; setLog(l=>({...l, meals:[pendingMeal,...l.meals]})); setPendingMeal(null); };
+  const addFromResult=(food)=> setLog(l=>({...l, meals:[{id:uid(),name:food.name,calories:food.calories,protein:food.protein,carbs:food.carbs,fat:food.fat,time:"الآن"},...l.meals]}));
+  const addManual=()=>{
+    if(!manual.name.trim()) return;
+    setLog(l=>({...l, meals:[{id:uid(), name:manual.name, calories:+manual.calories||0, protein:+manual.protein||0, carbs:+manual.carbs||0, fat:+manual.fat||0, time:"الآن"}, ...l.meals]}));
+    setManual({name:"",calories:"",protein:"",carbs:"",fat:""}); setManualOpen(false);
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:20,paddingBottom:16}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <button onClick={onNextDay} disabled={isToday} style={{padding:8,borderRadius:12,background:"var(--cardAlt)",opacity:isToday?0.35:1}}><IChevronRight color="var(--text)" /></button>
+        <div style={{textAlign:"center"}}>
+          <div style={{fontSize:12,color:"var(--sub)"}}>{formatDateLabel(currentDate)}</div>
+          <div style={{fontSize:20,fontWeight:700}}>{isToday?`صباح الخير، ${profile.name.split(" ")[0]}`:"سجل هذا اليوم"}</div>
+        </div>
+        <button onClick={onPrevDay} style={{padding:8,borderRadius:12,background:"var(--cardAlt)"}}><IChevronLeft color="var(--text)" /></button>
+      </div>
+
+      <Card style={{padding:20}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <div>
+            <div style={{fontSize:12,marginBottom:4,color:"var(--sub)"}}>السعرات المتبقية</div>
+            <div style={{fontSize:30,fontWeight:700}}>{remaining}</div>
+            <div style={{fontSize:12,color:"var(--sub)"}}>من أصل {targets.calories} سعرة</div>
+          </div>
+          <div style={{position:"relative",width:80,height:80}}>
+            <svg viewBox="0 0 36 36" width="80" height="80" style={{transform:"rotate(-90deg)"}}>
+              <circle cx="18" cy="18" r="16" fill="none" stroke="var(--cardAlt)" strokeWidth="3" />
+              <circle cx="18" cy="18" r="16" fill="none" stroke="var(--pink)" strokeWidth="3" strokeDasharray={`${pct} 100`} strokeLinecap="round" />
+            </svg>
+            <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,fontWeight:700,color:"var(--pink)"}}>{pct}%</div>
+          </div>
+        </div>
+        <div style={{marginTop:16,height:8,borderRadius:99,overflow:"hidden",background:"var(--cardAlt)"}}><div style={{height:"100%",width:`${pct}%`,background:"var(--pink)"}} /></div>
+        <div style={{display:"flex",justifyContent:"space-between",marginTop:16,textAlign:"center"}}>
+          <div><div style={{fontWeight:700,color:"var(--green)"}}>غ{consumedFat}</div><div style={{fontSize:12,color:"var(--sub)"}}>دهون</div></div>
+          <div><div style={{fontWeight:700,color:"var(--yellow)"}}>غ{consumedCarbs}</div><div style={{fontSize:12,color:"var(--sub)"}}>كربوهيدرات</div></div>
+          <div><div style={{fontWeight:700,color:"var(--blue)"}}>غ{consumedProtein}</div><div style={{fontSize:12,color:"var(--sub)"}}>بروتين</div></div>
+        </div>
+      </Card>
+
+      <Card style={{padding:20}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
+          <span style={{fontSize:12,color:"var(--blue)"}}>{(log.waterMl/1000).toFixed(2)} لتر / {(waterGoalMl/1000).toFixed(1)} لتر</span>
+          <span style={{fontWeight:700}}>الماء</span>
+        </div>
+        <div style={{display:"flex",gap:8,marginBottom:12,flexDirection:"row-reverse"}}>
+          {Array.from({length:segments}).map((_,i)=>(<div key={i} style={{width:"100%",height:32,borderRadius:10,background:i<filledSegments?"var(--blue)":"var(--cardAlt)"}} />))}
+        </div>
+        <button onClick={addWater} style={{width:"100%",padding:"12px 0",borderRadius:14,fontWeight:700,background:"var(--blue)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><IPlus size={18} /> أضف 250 مل</button>
+      </Card>
+
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={handlePhoto} />
+      {!pendingMeal && !analyzing && (
+        <button onClick={()=>fileRef.current?.click()} style={{width:"100%",padding:"16px 0",borderRadius:16,fontWeight:700,background:"var(--pink)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+          <ICamera size={20} /> صوّر وجبتك <ISparkles size={16} />
+        </button>
+      )}
+      {analyzing && <Card style={{padding:20,display:"flex",alignItems:"center",justifyContent:"center",gap:12}}><ILoader color="var(--pink)" /> جاري تحليل الوجبة عبر Gemini...</Card>}
+      {error && <div style={{fontSize:13,textAlign:"center",color:"var(--pink)"}}>{error}</div>}
+      {pendingMeal && (
+        <Card style={{padding:16,borderColor:"var(--pink)"}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}><ISparkles size={16} color="var(--pink)" /><span style={{fontSize:12,fontWeight:700,color:"var(--pink)"}}>نتيجة التحليل الذكي · Gemini</span></div>
+          <div style={{fontWeight:700}}>{pendingMeal.name}</div>
+          <div style={{fontSize:12,color:"var(--sub)"}}>{pendingMeal.calories} سعرة · بروتين {pendingMeal.protein}غ · كارب {pendingMeal.carbs}غ · دهون {pendingMeal.fat}غ</div>
+          <div style={{display:"flex",gap:8,marginTop:16}}>
+            <button onClick={()=>setPendingMeal(null)} style={{flex:1,padding:"10px 0",borderRadius:12,fontWeight:700,background:"var(--cardAlt)",color:"var(--sub)"}}>إلغاء</button>
+            <button onClick={confirmPending} style={{flex:1,padding:"10px 0",borderRadius:12,fontWeight:700,background:"var(--pink)",color:"#fff"}}>إضافة للسجل</button>
+          </div>
+        </Card>
+      )}
+
+      <div>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
+          <span style={{fontSize:12,color:"var(--sub)"}}>{log.meals.length} وجبات</span>
+          <span style={{fontWeight:700}}>سجل اليوم</span>
+        </div>
+        {log.meals.length===0 ? <Card style={{padding:24,textAlign:"center",fontSize:14,color:"var(--sub)"}}>لا توجد وجبات مسجلة</Card> : (
+          <Card>
+            {log.meals.map((m,i)=>(
+              <div key={m.id} style={{display:"flex",alignItems:"center",gap:12,padding:16,borderBottom:i<log.meals.length-1?"1px solid var(--border)":"none"}}>
+                <div style={{fontWeight:700,color:"var(--pink)"}}>{m.calories} <span style={{fontSize:12,fontWeight:400}}>سعرة</span></div>
+                <div style={{flex:1,textAlign:"right"}}><div style={{fontWeight:700}}>{m.name}</div><div style={{fontSize:12,color:"var(--sub)"}}>{m.time} · بروتين {m.protein}غ</div></div>
+              </div>
+            ))}
+          </Card>
+        )}
+      </div>
+
+      <div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+          <span style={{fontWeight:700}}>اكتشف الأكل</span>
+          <button onClick={()=>setManualOpen(s=>!s)} style={{fontSize:12,color:"var(--pink)",background:"transparent"}}>+ إضافة يدوية</button>
+        </div>
+        {manualOpen && (
+          <Card style={{padding:16,marginBottom:12}}>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
+              <input placeholder="اسم الوجبة" value={manual.name} onChange={e=>setManual({...manual,name:e.target.value})} style={{gridColumn:"span 2",padding:10,borderRadius:10,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} />
+              <input placeholder="سعرات" type="number" value={manual.calories} onChange={e=>setManual({...manual,calories:e.target.value})} style={{padding:10,borderRadius:10,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} />
+              <input placeholder="بروتين غ" type="number" value={manual.protein} onChange={e=>setManual({...manual,protein:e.target.value})} style={{padding:10,borderRadius:10,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} />
+              <input placeholder="كارب غ" type="number" value={manual.carbs} onChange={e=>setManual({...manual,carbs:e.target.value})} style={{padding:10,borderRadius:10,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} />
+              <input placeholder="دهون غ" type="number" value={manual.fat} onChange={e=>setManual({...manual,fat:e.target.value})} style={{padding:10,borderRadius:10,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} />
+            </div>
+            <button onClick={addManual} style={{width:"100%",padding:"10px 0",borderRadius:10,fontWeight:700,background:"var(--pink)",color:"#fff"}}>إضافة</button>
+          </Card>
+        )}
+        <div style={{position:"relative",marginBottom:12}}>
+          <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="ابحث في قاعدة USDA..." style={{width:"100%",padding:"12px 40px 12px 16px",borderRadius:12,fontSize:14,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} />
+          <div style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)"}}><ISearch size={16} color="var(--sub)" /></div>
+        </div>
+        {!apiKeys?.usda && <div style={{fontSize:12,textAlign:"center",color:"var(--sub)",marginBottom:8}}>أضف مفتاح USDA من حسابي ← الإعدادات لتفعيل البحث</div>}
+        {usdaLoading && <div style={{fontSize:13,textAlign:"center",color:"var(--sub)"}}>جاري البحث...</div>}
+        {usdaResults && usdaResults.length===0 && !usdaLoading && <div style={{fontSize:13,textAlign:"center",color:"var(--sub)"}}>لا توجد نتائج</div>}
+        {usdaResults && usdaResults.map(f=>(
+          <Card key={f.id} style={{padding:12,marginBottom:8,display:"flex",alignItems:"center",gap:10}}>
+            <div style={{width:40,height:40,borderRadius:10,background:"var(--cardAlt)",display:"flex",alignItems:"center",justifyContent:"center"}}><IUtensils size={16} color="var(--sub)" /></div>
+            <div style={{flex:1,textAlign:"right"}}><div style={{fontWeight:700,fontSize:14}}>{f.name}</div><div style={{fontSize:12,color:"var(--sub)"}}>{f.calories} سعرة · ب{f.protein} ك{f.carbs} د{f.fat}</div></div>
+            <button onClick={()=>addFromResult(f)} style={{padding:8,borderRadius:10,background:"var(--pinkSoft)",color:"var(--pink)"}}><IPlus size={14} /></button>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- تبويب: القياسات ---------- */
+function MeasurementsTab({profile,setProfile,targets,weightHistory,setWeightHistory}){
+  const [form,setForm]=useState(profile);
+  const [saved,setSaved]=useState(false);
+  const submit=()=>{
+    setProfile(form);
+    setWeightHistory(h=>{ const today=todayKey(); const rest=h.filter(x=>x.date!==today); return [...rest,{date:today,weight:+form.weight}].slice(-14); });
+    setSaved(true); setTimeout(()=>setSaved(false),2000);
+  };
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:20,paddingBottom:16}}>
+      <Card style={{padding:20,display:"flex",flexDirection:"column",gap:16}}>
+        <div style={{fontSize:12,color:"var(--sub)"}}>خطتك حسب بياناتك</div>
+        <div style={{fontSize:20,fontWeight:700}}>بياناتي</div>
+        <Field label="الوزن (كجم)"><input type="number" value={form.weight} onChange={e=>setForm({...form,weight:+e.target.value})} style={{width:"100%",padding:12,borderRadius:12,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} /></Field>
+        <Field label="الطول (سم)"><input type="number" value={form.height} onChange={e=>setForm({...form,height:+e.target.value})} style={{width:"100%",padding:12,borderRadius:12,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} /></Field>
+        <Field label="العمر"><input type="number" value={form.age} onChange={e=>setForm({...form,age:+e.target.value})} style={{width:"100%",padding:12,borderRadius:12,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} /></Field>
+        <div style={{display:"flex",gap:8}}>
+          {["امرأة","رجل"].map(g=>(<button key={g} onClick={()=>setForm({...form,gender:g})} style={{flex:1,padding:"12px 0",borderRadius:12,fontWeight:700,background:form.gender===g?"var(--pink)":"var(--cardAlt)",color:form.gender===g?"#fff":"var(--sub)"}}>{g}</button>))}
+        </div>
+        <div>
+          <div style={{fontSize:12,marginBottom:8,color:"var(--sub)"}}>النشاط اليومي</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8}}>
+            {["عال","متوسط","خفيف","قليل"].map(a=>(<button key={a} onClick={()=>setForm({...form,activity:a})} style={{padding:"10px 0",borderRadius:12,fontSize:13,fontWeight:700,background:form.activity===a?"var(--pink)":"var(--cardAlt)",color:form.activity===a?"#fff":"var(--sub)"}}>{a}</button>))}
+          </div>
+        </div>
+        <div>
+          <div style={{fontSize:12,marginBottom:8,color:"var(--sub)"}}>الهدف</div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
+            {["زيادة","محافظة","إنقاص"].map(g=>(<button key={g} onClick={()=>setForm({...form,goal:g})} style={{padding:"10px 0",borderRadius:12,fontSize:13,fontWeight:700,background:form.goal===g?"var(--pink)":"var(--cardAlt)",color:form.goal===g?"#fff":"var(--sub)"}}>{g}</button>))}
+          </div>
+        </div>
+        <button onClick={submit} style={{width:"100%",padding:"14px 0",borderRadius:12,fontWeight:700,background:"var(--pink)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>{saved?<ICheck size={18}/>:<ITrend size={18}/>} {saved?"تم تحديث بياناتك":"تحديث بياناتك"}</button>
+      </Card>
+
+      <div>
+        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}><ITrend size={16} color="var(--pink)" /><span style={{fontWeight:700}}>نتيجتك</span></div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          <StatTile label="BMI" value={targets.bmi} color="var(--blue)" />
+          <StatTile label="السعرات" value={targets.calories} unit="سعر" color="var(--yellow)" />
+          <StatTile label="الدهون" value={targets.fat} unit="غ" color="var(--pink)" />
+          <StatTile label="البروتين" value={targets.protein} unit="غ" color="var(--green)" />
+        </div>
+      </div>
+
+      <Card style={{padding:20}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:16}}><span style={{fontSize:12,color:"var(--sub)"}}>آخر الأيام</span><span style={{fontWeight:700}}>سجل الوزن</span></div>
+        <Sparkline data={weightHistory} />
+      </Card>
+    </div>
+  );
+}
+
+/* ---------- تبويب: التمارين ---------- */
+function ExercisesTab({library,setLibrary,todayList,setTodayList}){
+  const [showForm,setShowForm]=useState(false);
+  const [name,setName]=useState(""); const [muscle,setMuscle]=useState("صدر");
+  const save=()=>{ if(!name.trim()) return; const ex={id:uid(),name,muscle}; setLibrary(l=>[ex,...l]); setTodayList(l=>[ex,...l]); setName(""); setShowForm(false); };
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:20,paddingBottom:16}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <button onClick={()=>setShowForm(s=>!s)} style={{padding:"10px 16px",borderRadius:12,fontWeight:700,background:"var(--pink)",color:"#fff",display:"flex",alignItems:"center",gap:8}}><IPlus size={16}/> إضافة تمرين</button>
+        <div style={{textAlign:"right"}}><div style={{fontWeight:700}}>سجل التمارين</div></div>
+      </div>
+      {showForm && (
+        <Card style={{padding:16,display:"flex",flexDirection:"column",gap:12}}>
+          <input value={name} onChange={e=>setName(e.target.value)} placeholder="اسم التمرين" style={{padding:12,borderRadius:12,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)",textAlign:"right"}} />
+          <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+            {MUSCLES.map(m=>(<button key={m} onClick={()=>setMuscle(m)} style={{padding:"8px 14px",borderRadius:99,fontSize:13,background:muscle===m?"transparent":"var(--cardAlt)",color:muscle===m?"var(--pink)":"var(--sub)",border:`1px solid ${muscle===m?"var(--pink)":"var(--border)"}`}}>{m}</button>))}
+          </div>
+          <div style={{display:"flex",gap:8,justifyContent:"flex-end"}}>
+            <button onClick={()=>setShowForm(false)} style={{padding:"10px 20px",borderRadius:12,fontWeight:700,background:"var(--cardAlt)",color:"var(--sub)"}}>إلغاء</button>
+            <button onClick={save} style={{padding:"10px 20px",borderRadius:12,fontWeight:700,background:"var(--pink)",color:"#fff"}}>حفظ</button>
+          </div>
+        </Card>
+      )}
+      <div>
+        <div style={{fontWeight:700,marginBottom:12}}>مكتبة التمارين</div>
+        {library.length===0 ? <Card style={{padding:24,textAlign:"center",fontSize:14,color:"var(--sub)"}}>لا توجد تمارين محفوظة</Card> : (
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+            {library.map(ex=>(
+              <Card key={ex.id} style={{padding:12,display:"flex",alignItems:"center",gap:8}}>
+                <div style={{width:36,height:36,borderRadius:10,background:"var(--cardAlt)",display:"flex",alignItems:"center",justifyContent:"center"}}><IDumbbell size={16} color="var(--sub)" /></div>
+                <div style={{flex:1}}><div style={{fontSize:14,fontWeight:700}}>{ex.name}</div><div style={{fontSize:12,color:"var(--sub)"}}>{ex.muscle}</div></div>
+                <button onClick={()=>setTodayList(l=>[ex,...l])} style={{padding:6,borderRadius:8,background:"var(--pinkSoft)",color:"var(--pink)"}}><IPlus size={14}/></button>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+      <div>
+        <div style={{fontWeight:700,marginBottom:12}}>سجل اليوم</div>
+        {todayList.length===0 ? <Card style={{padding:24,textAlign:"center",fontSize:14,color:"var(--sub)"}}>لا توجد تمارين مسجلة اليوم</Card> : (
+          <Card>{todayList.map((ex,i)=>(<div key={ex.id+i} style={{display:"flex",alignItems:"center",gap:12,padding:12,borderBottom:i<todayList.length-1?"1px solid var(--border)":"none"}}><div style={{flex:1,textAlign:"right"}}><div style={{fontSize:14,fontWeight:700}}>{ex.name}</div><div style={{fontSize:12,color:"var(--sub)"}}>{ex.muscle}</div></div></div>))}</Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- نافذة إعدادات المفاتيح ---------- */
+function ApiKeysModal({apiKeys,onSave,onClose}){
+  const [gemini,setGemini]=useState(apiKeys.gemini||"");
+  const [usda,setUsda]=useState(apiKeys.usda||"");
+  const [googleClientId,setGoogleClientId]=useState(apiKeys.googleClientId||"");
+  const origin = window.location.origin;
+  return (
+    <div onClick={onClose} style={{position:"fixed",inset:0,zIndex:50,display:"flex",alignItems:"flex-end",justifyContent:"center",background:"rgba(0,0,0,0.65)"}}>
+      <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:420,borderRadius:"24px 24px 0 0",padding:20,background:"var(--card)",border:"1px solid var(--border)"}}>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:20}}>
+          <button onClick={onClose}><IX size={20} color="var(--sub)" /></button>
+          <div style={{display:"flex",alignItems:"center",gap:8,fontWeight:700}}><IKey size={18} color="var(--pink)"/> مفاتيح الذكاء الاصطناعي</div>
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:16}}>
+          <Field label="مفتاح Gemini API (لتحليل صور الوجبات)">
+            <input type="password" dir="ltr" value={gemini} onChange={e=>setGemini(e.target.value)} placeholder="AIza..." style={{width:"100%",padding:12,borderRadius:12,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)"}} />
+          </Field>
+          <Field label="مفتاح USDA FoodData Central (للبحث عن الأطعمة)">
+            <input type="password" dir="ltr" value={usda} onChange={e=>setUsda(e.target.value)} placeholder="مفتاحك من fdc.nal.usda.gov" style={{width:"100%",padding:12,borderRadius:12,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)"}} />
+          </Field>
+          <div style={{fontSize:12,padding:12,borderRadius:12,lineHeight:1.6,background:"var(--cardAlt)",color:"var(--sub)"}}>⚠️ المفاتيح تُحفظ على جهازك فقط (localStorage) وتُستخدم مباشرة من متصفحك دون خادم وسيط. لا تستخدم مفاتيح مرتبطة بفوترة حساسة.</div>
+          <Field label="Google Client ID (لتسجيل الدخول بحساب Google)">
+            <input type="text" dir="ltr" value={googleClientId} onChange={e=>setGoogleClientId(e.target.value)} placeholder="xxxx.apps.googleusercontent.com" style={{width:"100%",padding:12,borderRadius:12,background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)"}} />
+            <div style={{fontSize:12,marginTop:6,lineHeight:1.6,color:"var(--sub)"}}>أضف هذا العنوان كـ Authorized JavaScript origin في Google Cloud Console:
+              <div style={{marginTop:4,padding:8,borderRadius:8,background:"var(--card)",color:"var(--pink)",wordBreak:"break-all"}} dir="ltr">{origin}</div>
+            </div>
+          </Field>
+          <button onClick={()=>{onSave({gemini:gemini.trim(),usda:usda.trim(),googleClientId:googleClientId.trim()}); onClose();}} style={{width:"100%",padding:"14px 0",borderRadius:12,fontWeight:700,background:"var(--pink)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><ICheck size={18}/> حفظ المفاتيح</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- تبويب: حسابي ---------- */
+function AccountTab({profile,setProfile,targets,apiKeys,onOpenSettings}){
+  const connected = !!(apiKeys?.gemini||apiKeys?.usda);
+  const [editing,setEditing]=useState(false);
+  const [name,setName]=useState(profile.name);
+  const [email,setEmail]=useState(profile.email||"");
+  const googleBtnRef=useRef(null);
+  const [gLoading,setGLoading]=useState(false);
+  const [gError,setGError]=useState("");
+  const items=[
+    {icon:ITarget,label:"أهدافي اليومية"},
+    {icon:IBell,label:"التذكيرات"},
+    {icon:ISettings,label:"الإعدادات",onClick:onOpenSettings,badge:connected},
+    {icon:IHelp,label:"المساعدة"},
+  ];
+  const goalLabel = profile.goal==="زيادة"?"زيادة الوزن":profile.goal==="إنقاص"?"إنقاص الوزن":"المحافظة على الوزن";
+  const saveEdit=()=>{ setProfile(p=>({...p,name:name.trim()||p.name,email:email.trim()})); setEditing(false); };
+
+  useEffect(()=>{
+    if(!apiKeys?.googleClientId || !editing) return;
+    let cancelled=false; setGLoading(true); setGError("");
+    loadGoogleScript().then(()=>{
+      if(cancelled||!googleBtnRef.current) return;
+      window.google.accounts.id.initialize({ client_id:apiKeys.googleClientId, callback:(resp)=>{
+        try{ const data=decodeGoogleCredential(resp.credential); setProfile(p=>({...p,name:data.name||p.name,email:data.email||p.email,picture:data.picture||""})); setEditing(false); }
+        catch{ setGError("تعذّر قراءة بيانات الحساب"); }
+      }});
+      window.google.accounts.id.renderButton(googleBtnRef.current,{theme:"filled_black",shape:"pill",text:"signin_with",locale:"ar"});
+    }).catch(()=>setGError("تعذّر تحميل خدمة Google")).finally(()=>setGLoading(false));
+    return ()=>{cancelled=true;};
+  },[apiKeys?.googleClientId,editing]);
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:20,paddingBottom:16}}>
+      <div style={{textAlign:"right"}}><div style={{fontSize:12,color:"var(--sub)"}}>ملفك الصحي</div><div style={{fontSize:20,fontWeight:700}}>حسابي</div></div>
+      <Card style={{padding:20,textAlign:"center"}}>
+        {profile.picture ? <img src={profile.picture} style={{width:64,height:64,borderRadius:16,margin:"0 auto 12px",objectFit:"cover",display:"block"}} /> :
+          <div style={{width:64,height:64,borderRadius:16,margin:"0 auto 12px",background:"var(--pink)",display:"flex",alignItems:"center",justifyContent:"center"}}><IUser size={28} color="#fff" /></div>}
+        {editing ? (
+          <div style={{display:"flex",flexDirection:"column",gap:8,textAlign:"right"}}>
+            <input value={name} onChange={e=>setName(e.target.value)} placeholder="الاسم" style={{padding:10,borderRadius:12,textAlign:"center",background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)"}} />
+            <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="البريد الإلكتروني (اختياري)" dir="ltr" style={{padding:10,borderRadius:12,textAlign:"center",background:"var(--cardAlt)",color:"var(--text)",border:"1px solid var(--border)"}} />
+            <div style={{display:"flex",gap:8}}>
+              <button onClick={()=>setEditing(false)} style={{flex:1,padding:"8px 0",borderRadius:12,fontWeight:700,background:"var(--cardAlt)",color:"var(--sub)"}}>إلغاء</button>
+              <button onClick={saveEdit} style={{flex:1,padding:"8px 0",borderRadius:12,fontWeight:700,background:"var(--pink)",color:"#fff"}}>حفظ</button>
+            </div>
+            <div style={{paddingTop:12,marginTop:4,borderTop:"1px solid var(--border)"}}>
+              {apiKeys?.googleClientId ? (<>
+                <div ref={googleBtnRef} style={{display:"flex",justifyContent:"center",padding:8}} />
+                {gLoading && <div style={{fontSize:12,textAlign:"center",color:"var(--sub)"}}>جاري التحميل...</div>}
+                {gError && <div style={{fontSize:12,textAlign:"center",color:"var(--pink)"}}>{gError}</div>}
+              </>) : <div style={{fontSize:12,textAlign:"center",lineHeight:1.6,color:"var(--sub)"}}>لتفعيل تسجيل الدخول بـ Google أضف Google Client ID من حسابي ← الإعدادات.</div>}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div style={{fontWeight:700,fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+              {profile.name}
+              <button onClick={()=>{setName(profile.name);setEmail(profile.email||"");setEditing(true);}}><ISettings size={14} color="var(--sub)" /></button>
+            </div>
+            {profile.email && <div style={{fontSize:12,color:"var(--sub)"}} dir="ltr">{profile.email}</div>}
+            <div style={{fontSize:12,marginBottom:16,color:"var(--sub)"}}>هدفك: {goalLabel}</div>
+          </>
+        )}
+        {!editing && (
+          <div style={{display:"flex",justifyContent:"space-around"}}>
+            <div><div style={{fontWeight:700,fontSize:18,color:"var(--pink)"}}>{targets.calories.toLocaleString()}</div><div style={{fontSize:12,color:"var(--sub)"}}>هدف السعرات</div></div>
+            <div><div style={{fontWeight:700,fontSize:18,color:"var(--pink)"}}>{targets.bmi}</div><div style={{fontSize:12,color:"var(--sub)"}}>BMI</div></div>
+            <div><div style={{fontWeight:700,fontSize:18,color:"var(--pink)"}}>{profile.weight}</div><div style={{fontSize:12,color:"var(--sub)"}}>الوزن</div></div>
+          </div>
+        )}
+      </Card>
+      <Card>
+        {items.map((it,i)=>(
+          <div key={it.label} onClick={it.onClick} style={{display:"flex",alignItems:"center",gap:12,padding:16,borderBottom:i<items.length-1?"1px solid var(--border)":"none",cursor:it.onClick?"pointer":"default"}}>
+            <IChevronLeft size={16} color="var(--sub)" />
+            <div style={{flex:1,textAlign:"right",fontWeight:700,display:"flex",alignItems:"center",justifyContent:"flex-end",gap:8}}>{it.label}{it.badge&&<span style={{width:8,height:8,borderRadius:99,background:"var(--green)"}} />}</div>
+            <it.icon size={18} color="var(--pink)" />
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
+}
+
+/* ---------- التطبيق الرئيسي ---------- */
+function App(){
+  const [ready,setReady]=useState(false);
+  const [tab,setTab]=useState("nutrition");
+  const [profile,setProfile]=useState(DEFAULT_PROFILE);
+  const seedKey=todayKey();
+  const [currentDate,setCurrentDate]=useState(seedKey);
+  const [dailyLogs,setDailyLogs]=useState({[seedKey]:{waterMl:0,meals:[]}});
+  const log = dailyLogs[currentDate] || {waterMl:0,meals:[]};
+  const setLog = useCallback((updater)=>{
+    setDailyLogs(prev=>{ const cur=prev[currentDate]||{waterMl:0,meals:[]}; const next= typeof updater==="function"?updater(cur):updater; return {...prev,[currentDate]:next}; });
+  },[currentDate]);
+  const [weightHistory,setWeightHistory]=useState([]);
+  const [exerciseLibrary,setExerciseLibrary]=useState([]);
+  const [todayExercises,setTodayExercises]=useState([]);
+  const [apiKeys,setApiKeys]=useState({gemini:"",usda:"",googleClientId:""});
+  const [showSettings,setShowSettings]=useState(false);
+
+  useEffect(()=>{
+    const saved=loadState();
+    if(saved){
+      setProfile(saved.profile||DEFAULT_PROFILE);
+      setDailyLogs(saved.dailyLogs||{[seedKey]:{waterMl:0,meals:[]}});
+      setWeightHistory(saved.weightHistory||[]);
+      setExerciseLibrary(saved.exerciseLibrary||[]);
+      setTodayExercises(saved.todayExercises||[]);
+      setApiKeys(saved.apiKeys||{gemini:"",usda:"",googleClientId:""});
+    }
+    setReady(true);
+  },[]);
+  useEffect(()=>{ if(!ready) return; saveState({profile,dailyLogs,weightHistory,exerciseLibrary,todayExercises,apiKeys}); },[ready,profile,dailyLogs,weightHistory,exerciseLibrary,todayExercises,apiKeys]);
+
+  const targets = computeTargets(profile);
+  const tabs=[{id:"nutrition",label:"التغذية",icon:IPie},{id:"measurements",label:"القياسات",icon:IActivity},{id:"exercises",label:"التمارين",icon:IDumbbell},{id:"account",label:"حسابي",icon:IUser}];
+
+  if(!ready) return null;
+
+  return (
+    <div dir="rtl" style={{minHeight:"100vh"}}>
+      <div style={{maxWidth:420,margin:"0 auto",padding:"24px 16px 100px"}}>
+        {tab==="nutrition" && <NutritionTab profile={profile} targets={targets} log={log} setLog={setLog} apiKeys={apiKeys} currentDate={currentDate} isToday={currentDate===todayKey()} onPrevDay={()=>setCurrentDate(d=>shiftDateKey(d,-1))} onNextDay={()=>setCurrentDate(d=>d===todayKey()?d:shiftDateKey(d,1))} />}
+        {tab==="measurements" && <MeasurementsTab profile={profile} setProfile={setProfile} targets={targets} weightHistory={weightHistory} setWeightHistory={setWeightHistory} />}
+        {tab==="exercises" && <ExercisesTab library={exerciseLibrary} setLibrary={setExerciseLibrary} todayList={todayExercises} setTodayList={setTodayExercises} />}
+        {tab==="account" && <AccountTab profile={profile} setProfile={setProfile} targets={targets} apiKeys={apiKeys} onOpenSettings={()=>setShowSettings(true)} />}
+      </div>
+      {showSettings && <ApiKeysModal apiKeys={apiKeys} onSave={setApiKeys} onClose={()=>setShowSettings(false)} />}
+      <div style={{position:"fixed",bottom:0,left:0,right:0,display:"flex",justifyContent:"center"}}>
+        <div style={{maxWidth:420,width:"100%",padding:"0 16px 16px"}}>
+          <div style={{display:"flex",justifyContent:"space-around",alignItems:"center",padding:"12px 0",borderRadius:16,background:"var(--card)",border:"1px solid var(--border)"}}>
+            {tabs.map(t=>(
+              <button key={t.id} onClick={()=>setTab(t.id)} style={{background:"transparent",display:"flex",flexDirection:"column",alignItems:"center",gap:4,padding:"0 12px"}}>
+                <t.icon size={20} color={tab===t.id?"var(--pink)":"var(--sub)"} />
+                <span style={{fontSize:11,fontWeight:700,color:tab===t.id?"var(--pink)":"var(--sub)"}}>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", ()=>{ navigator.serviceWorker.register("service-worker.js").catch(()=>{}); });
+}
+</script>
+</body>
+</html>
